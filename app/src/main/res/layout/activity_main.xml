@@ -2,32 +2,26 @@
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/main" android:theme="@style/RovrDark"
-    android:layout_width="match_parent" android:layout_height="match_parent" android:background="#0B0809">
+    android:layout_width="match_parent" android:layout_height="match_parent" android:background="#121212">
 
     <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical">
         <androidx.swiperefreshlayout.widget.SwipeRefreshLayout android:id="@+id/swipe" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
         <androidx.core.widget.NestedScrollView android:layout_width="match_parent" android:layout_height="match_parent">
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
-            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:paddingHorizontal="20dp" android:paddingTop="14dp" android:paddingBottom="6dp">
-                <ImageView android:layout_width="40dp" android:layout_height="40dp" android:background="@drawable/bg_card"
-                    android:src="@drawable/ic_music" android:importantForAccessibility="no" />
-                <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical" android:paddingHorizontal="12dp">
-                    <TextView android:id="@+id/greeting" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="#A89A9C" android:textSize="12sp" />
-                    <TextView android:id="@+id/headerTitle" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="O que vamos ouvir?" android:textColor="#FFFFFF" android:textSize="17sp" android:textStyle="bold" />
-                </LinearLayout>
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:paddingHorizontal="16dp" android:paddingTop="10dp" android:paddingBottom="6dp">
+                <TextView android:id="@+id/searchBar" android:layout_width="0dp" android:layout_height="40dp" android:layout_weight="1" android:layout_marginEnd="10dp"
+                    android:background="@drawable/bg_card" android:gravity="center_vertical" android:paddingHorizontal="14dp"
+                    android:text="Buscar músicas e artistas" android:textColor="#A89A9C" android:textSize="13sp" />
                 <com.google.android.material.button.MaterialButton android:id="@+id/fab" android:layout_width="40dp" android:layout_height="40dp" android:padding="0dp" android:minWidth="0dp"
                     android:insetTop="0dp" android:insetBottom="0dp" android:text="+" android:textSize="20sp" android:contentDescription="@string/fab_description" />
             </LinearLayout>
             <EditText android:id="@+id/searchInput" android:layout_width="match_parent" android:layout_height="52dp" android:layout_marginHorizontal="20dp" android:visibility="gone"
                 android:paddingHorizontal="16dp" android:background="@drawable/bg_card" android:drawablePadding="12dp"
                 android:hint="Buscar músicas, artistas, álbuns…" android:inputType="text" android:importantForAutofill="no" />
-            <TextView android:id="@+id/sectionTitle" android:layout_width="wrap_content" android:layout_height="wrap_content" android:paddingHorizontal="20dp" android:paddingVertical="10dp" android:textColor="#FFFFFF" android:textSize="17sp" android:textStyle="bold" />
+            <TextView android:id="@+id/sectionTitle" android:layout_width="wrap_content" android:layout_height="wrap_content" android:paddingHorizontal="16dp" android:paddingTop="12dp" android:paddingBottom="8dp" android:textColor="#FFFFFF" android:textSize="15sp" android:textStyle="bold" />
             <LinearLayout android:id="@+id/highlights" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
-                <HorizontalScrollView android:id="@+id/mostScroll" android:layout_width="match_parent" android:layout_height="wrap_content" android:scrollbars="none" android:overScrollMode="never">
-                    <LinearLayout android:id="@+id/recentRow" android:layout_width="wrap_content" android:layout_height="wrap_content" />
-                </HorizontalScrollView>
-                <TextView android:id="@+id/pageDots" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:paddingTop="4dp" android:textSize="9sp" android:importantForAccessibility="no" />
-                <LinearLayout android:id="@+id/catSection" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:paddingTop="4dp" />
+                <LinearLayout android:id="@+id/rails" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" />
+                <LinearLayout android:id="@+id/catSection" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:paddingBottom="12dp" />
             </LinearLayout>
             <TextView android:id="@+id/listTitle" android:layout_width="wrap_content" android:layout_height="wrap_content" android:paddingHorizontal="20dp" android:paddingTop="12dp" android:paddingBottom="4dp" android:text="Músicas importadas" android:textColor="#FFFFFF" android:textSize="17sp" android:textStyle="bold" android:visibility="gone" />
             <androidx.recyclerview.widget.RecyclerView android:id="@+id/tracksRecyclerView" android:layout_width="match_parent" android:layout_height="wrap_content" android:nestedScrollingEnabled="false" />
@@ -37,19 +31,19 @@
         </androidx.core.widget.NestedScrollView>
         </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>
 
-        <LinearLayout android:id="@+id/miniBar" android:layout_width="match_parent" android:layout_height="68dp" android:layout_marginHorizontal="10dp"
-            android:background="@drawable/bg_mini" android:padding="10dp" android:gravity="center_vertical" android:visibility="gone">
-            <ImageView android:id="@+id/miniCover" android:layout_width="48dp" android:layout_height="48dp" android:scaleType="centerCrop" />
-            <TextView android:id="@+id/miniTitle" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:paddingHorizontal="12dp" android:maxLines="2" android:ellipsize="end" android:textColor="#FFFFFF" />
-            <ImageView android:id="@+id/miniLike" android:layout_width="48dp" android:layout_height="48dp" android:padding="10dp" android:src="@drawable/ic_heart_outline" android:contentDescription="Favoritar" />
-            <ImageView android:id="@+id/miniPlay" android:layout_width="48dp" android:layout_height="48dp" android:padding="10dp" android:src="@drawable/ic_play" android:contentDescription="@string/play_pause" />
+        <LinearLayout android:id="@+id/miniBar" android:layout_width="match_parent" android:layout_height="56dp" android:layout_marginHorizontal="10dp"
+            android:background="@drawable/bg_mini" android:layout_marginBottom="6dp" android:elevation="8dp" android:padding="8dp" android:gravity="center_vertical" android:visibility="gone">
+            <ImageView android:id="@+id/miniCover" android:layout_width="40dp" android:layout_height="40dp" android:scaleType="centerCrop" />
+            <TextView android:id="@+id/miniTitle" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:paddingHorizontal="12dp" android:maxLines="2" android:ellipsize="end" android:textColor="#FFFFFF" android:textSize="12sp" />
+            <ImageView android:id="@+id/miniLike" android:layout_width="40dp" android:layout_height="40dp" android:padding="10dp" android:src="@drawable/ic_heart_outline" android:contentDescription="Favoritar" />
+            <ImageView android:id="@+id/miniPlay" android:layout_width="40dp" android:layout_height="40dp" android:padding="10dp" android:src="@drawable/ic_play" android:contentDescription="@string/play_pause" />
         </LinearLayout>
 
-        <LinearLayout android:layout_width="match_parent" android:layout_height="72dp" android:gravity="center">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="58dp" android:gravity="center">
             <com.google.android.material.button.MaterialButton android:id="@+id/btnHome" style="@style/Nav" android:text="Início" app:icon="@drawable/ic_home" />
             <com.google.android.material.button.MaterialButton android:id="@+id/btnSearch" style="@style/Nav" android:text="Buscar" app:icon="@drawable/ic_search_music" />
             <com.google.android.material.button.MaterialButton android:id="@+id/btnOpenPlayer" android:layout_width="60dp" android:layout_height="60dp" android:padding="0dp"
-                android:insetTop="0dp" android:insetBottom="0dp" android:contentDescription="Abrir player" app:cornerRadius="30dp" app:icon="@drawable/ic_play" app:iconSize="30dp" app:iconGravity="textStart" app:iconPadding="0dp" />
+                android:insetTop="0dp" android:insetBottom="0dp" android:contentDescription="Abrir player" android:visibility="gone" app:cornerRadius="30dp" app:icon="@drawable/ic_play" app:iconSize="30dp" app:iconGravity="textStart" app:iconPadding="0dp" />
             <com.google.android.material.button.MaterialButton android:id="@+id/btnLibrary" style="@style/Nav" android:text="Biblioteca" app:icon="@drawable/ic_library" />
             <com.google.android.material.button.MaterialButton android:id="@+id/btnFavorites" style="@style/Nav" android:text="Favoritas" app:icon="@drawable/ic_heart" />
         </LinearLayout>
@@ -73,7 +67,7 @@
             </LinearLayout>
             <ImageView android:id="@+id/btnLike" android:layout_width="52dp" android:layout_height="52dp" android:padding="11dp" android:src="@drawable/ic_heart_outline" android:contentDescription="Favoritar" />
         </LinearLayout>
-        <SeekBar android:id="@+id/seekBar" android:layout_width="match_parent" android:layout_height="40dp" android:progressTint="#FF1E2E" android:thumbTint="#FFFFFF" />
+        <SeekBar android:id="@+id/seekBar" android:layout_width="match_parent" android:layout_height="40dp" android:progressTint="#E8736A" android:thumbTint="#FFFFFF" />
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content">
             <TextView android:id="@+id/currentTimeText" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="@string/time_zero" />
             <TextView android:id="@+id/totalTimeText" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/time_zero" />
