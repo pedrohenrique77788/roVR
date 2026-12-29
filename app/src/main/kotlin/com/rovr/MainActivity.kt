@@ -182,11 +182,7 @@ class MainActivity : AppCompatActivity() {
             chips.addView(chip, android.widget.LinearLayout.LayoutParams(-2, dp(40)).apply { setMargins(dp(4), 0, dp(4), 0) })
         }
 
-        val recent = played.take(8)
-        findViewById<View>(R.id.continueTitle).visibility = if (recent.isEmpty()) View.GONE else View.VISIBLE
-        val row = findViewById<android.widget.LinearLayout>(R.id.recentRow)
-        row.removeAllViews()
-        recent.forEach { t -> addCard(row, 140, t.title, t.artist, t) { playTrackAt(tracks.indexOf(t)) } }
+        renderGrid(played)
 
         val made = findViewById<android.widget.LinearLayout>(R.id.madeRow)
         made.removeAllViews()
@@ -194,6 +190,98 @@ class MainActivity : AppCompatActivity() {
             addCard(made, 120, t.title, t.artist, t) { playTrackAt(tracks.indexOf(t)) }
         }
         findViewById<View>(R.id.sectionTitle).visibility = if (home && tracks.isNotEmpty()) View.GONE else View.VISIBLE
+    }
+
+    private var page = 0
+
+    // Grade 3x3 com até 3 páginas; a última célula sorteia uma música
+    private fun renderGrid(played: List<LocalTrack>) {
+        val title = findViewById<View>(R.id.continueTitle)
+        val scroll = findViewById<android.widget.HorizontalScrollView>(R.id.mostScroll)
+        val row = findViewById<android.widget.LinearLayout>(R.id.recentRow)
+        val dots = findViewById<TextView>(R.id.pageDots)
+        row.removeAllViews()
+        val show = if (played.isEmpty()) View.GONE else View.VISIBLE
+        title.visibility = show
+        scroll.visibility = show
+        val cells: List<LocalTrack?> = if (played.isEmpty()) emptyList() else played.take(26) + listOf(null)
+        val pages = cells.chunked(9)
+        dots.visibility = if (pages.size > 1) View.VISIBLE else View.GONE
+        if (pages.isEmpty()) return
+
+        val width = resources.displayMetrics.widthPixels
+        val tile = (width - dp(28) - dp(12)) / 3
+        pages.forEach { items ->
+            val grid = android.widget.GridLayout(this).apply {
+                columnCount = 3
+                setPadding(dp(14), 0, dp(14), 0)
+            }
+            items.forEach { grid.addView(tileFor(it, tile), android.widget.GridLayout.LayoutParams().apply {
+                this.width = tile
+                height = tile
+                setMargins(dp(2), dp(2), dp(2), dp(2))
+            }) }
+            row.addView(grid, width, ViewGroup.LayoutParams.WRAP_CONTENT)
+        }
+
+        fun drawDots() {
+            val text = android.text.SpannableString("● ".repeat(pages.size).trim())
+            for (i in pages.indices) text.setSpan(android.text.style.ForegroundColorSpan(
+                if (i == page) 0xFFFFFFFF.toInt() else 0xFF555555.toInt()), i * 2, i * 2 + 1, 0)
+            dots.text = text
+        }
+        page = page.coerceAtMost(pages.size - 1)
+        drawDots()
+        scroll.post { scroll.scrollTo(page * width, 0) }
+        scroll.setOnTouchListener { view, event ->
+            if (event.action == android.view.MotionEvent.ACTION_UP || event.action == android.view.MotionEvent.ACTION_CANCEL) {
+                val moved = scroll.scrollX - page * width
+                if (moved > width / 6) page++ else if (moved < -width / 6) page--
+                page = page.coerceIn(0, pages.size - 1)
+                scroll.smoothScrollTo(page * width, 0)
+                drawDots()
+                view.performClick()
+                true
+            } else false
+        }
+    }
+
+    private fun tileFor(t: LocalTrack?, size: Int): View {
+        val box = android.widget.FrameLayout(this).apply {
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(0xFF1C1416.toInt())
+                cornerRadius = dp(12).toFloat()
+            }
+            clipToOutline = true
+            contentDescription = t?.title ?: "Tocar uma música aleatória"
+            setOnClickListener {
+                playTrackAt(if (t == null) tracks.indices.random() else tracks.indexOf(t))
+            }
+        }
+        if (t == null) {
+            box.addView(TextView(this).apply {
+                text = "⚄"
+                textSize = 56f
+                gravity = android.view.Gravity.CENTER
+                setTextColor(0xFFFF6B75.toInt())
+            }, size, size)
+            return box
+        }
+        val image = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
+        showCover(image, t.filePath)
+        box.addView(image, size, size)
+        box.addView(TextView(this).apply {
+            text = t.title
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            setTextColor(0xFFFFFFFF.toInt())
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            setPadding(dp(10), dp(22), dp(10), dp(8))
+            background = android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(0, 0xE6000000.toInt()))
+        }, android.widget.FrameLayout.LayoutParams(-1, -2, android.view.Gravity.BOTTOM))
+        return box
     }
 
     private fun addCard(row: android.widget.LinearLayout, size: Int, title: String, sub: String, t: LocalTrack, action: () -> Unit) {
@@ -302,12 +390,12 @@ class MainActivity : AppCompatActivity() {
     private var counted = false
     private var videoMode = false
 
-    // Conta como "ouvida" só após 30 s reais (ou metade, se a faixa for curta)
+    // Conta como "ouvida" só após 1 minuto (faixas mais curtas: até o fim)
     private fun countListening(player: MediaPlayer) {
         val track = tracks.getOrNull(currentIndex) ?: return
         if (counted) return
         listenedMs += 500
-        if (listenedMs >= minOf(30_000L, player.duration / 2L)) {
+        if (listenedMs >= minOf(60_000L, (player.duration - 1500L).coerceAtLeast(500L))) {
             counted = true
             track.playCount++
             track.lastPlayed = System.currentTimeMillis()
