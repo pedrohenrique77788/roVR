@@ -1,0 +1,16 @@
+<resources>
+    <string name="app_name">roVR</string>
+    <string name="hello_world">Hello, Material You!</string>
+    <string name="fab_description">Importar música</string>
+    <string name="fab_clicked">FAB clicked</string>
+    <string name="empty_tracks">Nenhuma música importada ainda. Toca no + para adicionar um ficheiro de áudio offline.</string>
+    <string name="no_track_selected">Nenhuma faixa selecionada</string>
+    <string name="track_imported">Música importada com sucesso</string>
+    <string name="import_failed">Não foi possível importar o ficheiro de áudio</string>
+    <string name="play_failed">Erro ao reproduzir a faixa</string>
+    <string name="prev_track">Faixa anterior</string>
+    <string name="play_pause">Reproduzir ou pausar</string>
+    <string name="next_track">Próxima faixa</string>
+    <string name="remove_track">Remover</string>
+    <string name="time_zero">00:00</string>
+</resources>

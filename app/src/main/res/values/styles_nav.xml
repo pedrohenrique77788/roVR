@@ -1,0 +1,17 @@
+<resources>
+    <style name="RovrDark" parent="ThemeOverlay.Material3.Dark">
+        <item name="colorPrimary">#FF1E2E</item>
+        <item name="colorOnPrimary">#FFFFFF</item>
+    </style>
+    <style name="Nav" parent="Widget.Material3.Button.TextButton">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">64dp</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:paddingLeft">0dp</item>
+        <item name="android:paddingRight">0dp</item>
+        <item name="android:textSize">11sp</item>
+        <item name="android:maxLines">1</item>
+        <item name="iconGravity">textTop</item>
+        <item name="iconPadding">2dp</item>
+    </style>
+</resources>
