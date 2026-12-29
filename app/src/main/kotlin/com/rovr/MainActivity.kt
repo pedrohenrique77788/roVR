@@ -112,6 +112,7 @@ class MainActivity : AppCompatActivity() {
         val played = tracks.filter { it.playCount > 0 }.sortedByDescending { it.playCount }
         val filtering = query.isNotEmpty() || genre.isNotEmpty()
         val base = when (mode) {
+            "cat" -> openCategory?.let { songsOf(it) } ?: emptyList()
             "fav" -> tracks.filter { it.favorite }
             "top" -> played
             "home" -> if (filtering) tracks else emptyList()
@@ -149,14 +150,18 @@ class MainActivity : AppCompatActivity() {
         findViewById<View>(R.id.highlights).visibility = if (home && tracks.isNotEmpty()) View.VISIBLE else View.GONE
         findViewById<TextView>(R.id.sectionTitle).text = when {
             query.isNotEmpty() -> "Resultados"
+            mode == "search" -> "Buscar"
+            mode == "cat" -> openCategory?.name ?: "Categoria"
             mode == "fav" -> "Favoritas"
             mode == "recent" -> "Adicionadas recentemente"
             mode == "top" -> "Mais reproduzidas"
             mode == "library" -> "Sua biblioteca"
             genre.isNotEmpty() -> genre
-            played.isNotEmpty() -> "Mais reproduzidas"
-            else -> "Suas músicas"
+            else -> "Ouvir de novo"
         }
+        // Sem músicas, a tela inicial mostra só o aviso de importar
+        findViewById<View>(R.id.sectionTitle).visibility = if (home && tracks.isEmpty()) View.GONE else View.VISIBLE
+        findViewById<View>(R.id.listTitle).visibility = if (home && tracks.isNotEmpty()) View.VISIBLE else View.GONE
         val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
         findViewById<TextView>(R.id.greeting).text =
             if (hour in 5..11) "Bom dia" else if (hour in 12..17) "Boa tarde" else "Boa noite"
@@ -166,45 +171,24 @@ class MainActivity : AppCompatActivity() {
             findViewById<MaterialButton>(id).apply { setTextColor(color); iconTint = color }
         }
 
-        val chips = findViewById<android.widget.LinearLayout>(R.id.chipRow)
-        chips.removeAllViews()
-        val genres = tracks.map { it.genre }.filter { it.isNotBlank() }.distinct().sorted()
-        (listOf("") + genres).forEach { g ->
-            val chip = TextView(this).apply {
-                text = g.ifEmpty { "Todos" }
-                setTextColor(0xFFFFFFFF.toInt())
-                gravity = android.view.Gravity.CENTER
-                setPadding(dp(18), 0, dp(18), 0)
-                setBackgroundResource(R.drawable.bg_card)
-                if (g == genre) backgroundTintList = android.content.res.ColorStateList.valueOf(red)
-                setOnClickListener { genre = g; refresh() }
-            }
-            chips.addView(chip, android.widget.LinearLayout.LayoutParams(-2, dp(40)).apply { setMargins(dp(4), 0, dp(4), 0) })
-        }
+        findViewById<View>(R.id.searchInput).visibility = if (mode == "search") View.VISIBLE else View.GONE
 
         renderGrid(played)
-
-        val made = findViewById<android.widget.LinearLayout>(R.id.madeRow)
-        made.removeAllViews()
-        tracks.distinctBy { it.title to it.durationMs }.take(30).forEach { t ->
-            addCard(made, 120, t.title, t.artist, t) { playTrackAt(tracks.indexOf(t)) }
-        }
-        findViewById<View>(R.id.sectionTitle).visibility = if (home && tracks.isNotEmpty()) View.GONE else View.VISIBLE
+        if (home && tracks.isNotEmpty()) renderCategories()
     }
 
     private var page = 0
 
     // Grade 3x3 com até 3 páginas; a última célula sorteia uma música
     private fun renderGrid(played: List<LocalTrack>) {
-        val title = findViewById<View>(R.id.continueTitle)
         val scroll = findViewById<android.widget.HorizontalScrollView>(R.id.mostScroll)
         val row = findViewById<android.widget.LinearLayout>(R.id.recentRow)
         val dots = findViewById<TextView>(R.id.pageDots)
         row.removeAllViews()
-        val show = if (played.isEmpty()) View.GONE else View.VISIBLE
-        title.visibility = show
-        scroll.visibility = show
-        val cells: List<LocalTrack?> = if (played.isEmpty()) emptyList() else played.take(26) + listOf(null)
+        // Mais ouvidas primeiro; as ainda não ouvidas completam a grade
+        val songs = played + tracks.filter { it.playCount == 0 }
+        scroll.visibility = if (songs.isEmpty()) View.GONE else View.VISIBLE
+        val cells: List<LocalTrack?> = if (songs.isEmpty()) emptyList() else songs.take(26) + listOf(null)
         val pages = cells.chunked(9)
         dots.visibility = if (pages.size > 1) View.VISIBLE else View.GONE
         if (pages.isEmpty()) return
@@ -232,18 +216,215 @@ class MainActivity : AppCompatActivity() {
         }
         page = page.coerceAtMost(pages.size - 1)
         drawDots()
-        scroll.post { scroll.scrollTo(page * width, 0) }
+        startAt(scroll) { page * width }
+        setupPager(scroll, width, pages.size, { page }) { page = it; drawDots() }
+    }
+
+    // Posiciona a página depois do layout e antes do desenho, para não piscar na primeira página
+    private fun startAt(scroll: android.widget.HorizontalScrollView, x: () -> Int) {
+        scroll.addOnLayoutChangeListener(object : View.OnLayoutChangeListener {
+            override fun onLayoutChange(v: View, l: Int, t: Int, r: Int, b: Int, ol: Int, ot: Int, or: Int, ob: Int) {
+                v.removeOnLayoutChangeListener(this)
+                v.scrollTo(x(), 0)
+            }
+        })
+    }
+
+    private fun setupPager(scroll: android.widget.HorizontalScrollView, width: Int, count: Int, current: () -> Int, onPage: (Int) -> Unit) {
+        var animator: android.animation.ObjectAnimator? = null
+        var velocity: android.view.VelocityTracker? = null
         scroll.setOnTouchListener { view, event ->
-            if (event.action == android.view.MotionEvent.ACTION_UP || event.action == android.view.MotionEvent.ACTION_CANCEL) {
-                val moved = scroll.scrollX - page * width
-                if (moved > width / 6) page++ else if (moved < -width / 6) page--
-                page = page.coerceIn(0, pages.size - 1)
-                scroll.smoothScrollTo(page * width, 0)
-                drawDots()
-                view.performClick()
-                true
-            } else false
+            val tracker = velocity ?: android.view.VelocityTracker.obtain().also { velocity = it }
+            tracker.addMovement(event)
+            when (event.action) {
+                android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> {
+                    tracker.computeCurrentVelocity(1000)
+                    val speed = tracker.xVelocity
+                    tracker.recycle()
+                    velocity = null
+                    val moved = scroll.scrollX - current() * width
+                    // Um toque rápido para o lado já troca de página
+                    val step = when {
+                        speed < -dp(400) && moved > 0 -> 1
+                        speed > dp(400) && moved < 0 -> -1
+                        moved > width / 4 -> 1
+                        moved < -width / 4 -> -1
+                        else -> 0
+                    }
+                    val next = (current() + step).coerceIn(0, count - 1)
+                    onPage(next)
+                    animator = android.animation.ObjectAnimator.ofInt(scroll, "scrollX", next * width).apply {
+                        duration = 450
+                        interpolator = android.view.animation.PathInterpolator(0.2f, 0f, 0f, 1f)
+                        start()
+                    }
+                    view.performClick()
+                    true
+                }
+                else -> { animator?.cancel(); false }
+            }
         }
+    }
+
+    private class Category(var name: String, val ids: MutableList<String>)
+    private val categories by lazy { loadCategories() }
+    private var categoryPage = 0
+    private var openCategory: Category? = null
+
+    private fun categoryPrefs() = getSharedPreferences("rovr_categories", MODE_PRIVATE)
+
+    private fun loadCategories(): MutableList<Category> {
+        // Na primeira vez já existe uma categoria de teste
+        val first = """[{"name":"Músicas salvas","ids":[]}]"""
+        val json = org.json.JSONArray(categoryPrefs().getString("list", first))
+        return MutableList(json.length()) { i ->
+            val item = json.getJSONObject(i)
+            val ids = item.getJSONArray("ids")
+            Category(item.getString("name"), MutableList(ids.length()) { ids.getString(it) })
+        }
+    }
+
+    private fun saveCategories() {
+        val json = org.json.JSONArray()
+        categories.forEach { json.put(org.json.JSONObject().put("name", it.name).put("ids", org.json.JSONArray(it.ids))) }
+        categoryPrefs().edit().putString("list", json.toString()).apply()
+        refresh()
+    }
+
+    private fun songsOf(c: Category) = c.ids.mapNotNull { id -> tracks.firstOrNull { it.id.toString() == id } }
+
+    private fun dialog() = com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+
+    private fun askName(current: String, onName: (String) -> Unit) {
+        val input = EditText(this).apply { setText(current); hint = "Ex.: Salvas do TikTok"; maxLines = 1; inputType = 1 }
+        dialog().setTitle("Nome da categoria").setView(input)
+            .setPositiveButton("Salvar") { _, _ ->
+                val name = input.text.toString().trim()
+                if (name.isNotEmpty()) onName(name)
+            }.setNegativeButton("Cancelar", null).show()
+    }
+
+    private fun pickSongs(c: Category) {
+        val all = tracks.toList()
+        val checked = BooleanArray(all.size) { all[it].id.toString() in c.ids }
+        dialog().setTitle(c.name)
+            .setMultiChoiceItems(all.map { it.title }.toTypedArray(), checked) { _, i, on -> checked[i] = on }
+            .setPositiveButton("Salvar") { _, _ ->
+                val chosen = all.indices.filter { checked[it] }.map { all[it].id.toString() }
+                val kept = c.ids.filter { it in chosen }
+                val added = chosen.filter { it !in c.ids }
+                c.ids.clear()
+                c.ids.addAll(added + kept)
+                saveCategories()
+            }.setNegativeButton("Cancelar", null).show()
+    }
+
+    private fun categoryMenu(c: Category) {
+        dialog().setTitle(c.name).setItems(arrayOf("Adicionar ou tirar músicas", "Ver todas", "Renomear", "Excluir categoria")) { _, i ->
+            when (i) {
+                0 -> pickSongs(c)
+                1 -> { openCategory = c; mode = "cat"; refresh() }
+                2 -> askName(c.name) { c.name = it; saveCategories() }
+                else -> dialog().setTitle("Excluir “${c.name}”?").setMessage("As músicas continuam na biblioteca.")
+                    .setPositiveButton("Excluir") { _, _ -> categories.remove(c); saveCategories() }
+                    .setNegativeButton("Cancelar", null).show()
+            }
+        }.show()
+    }
+
+    private fun songMenu(t: LocalTrack, from: Category) {
+        val others = categories.filter { it !== from }
+        val options = listOf("Remover desta categoria") + others.map { "Adicionar a ${it.name}" }
+        dialog().setTitle(t.title).setItems(options.toTypedArray()) { _, i ->
+            if (i == 0) from.ids.remove(t.id.toString())
+            else others[i - 1].ids.let { if (t.id.toString() !in it) it.add(0, t.id.toString()) }
+            saveCategories()
+        }.show()
+    }
+
+    private fun label(value: String, size: Float, color: Int) = TextView(this).apply {
+        text = value
+        textSize = size
+        setTextColor(color)
+        maxLines = 1
+        ellipsize = android.text.TextUtils.TruncateAt.END
+        gravity = android.view.Gravity.CENTER_VERTICAL
+    }
+
+    // Uma página por categoria, com 3 músicas; todas as capas são montadas antes do deslize
+    private fun renderCategories() {
+        val section = findViewById<android.widget.LinearLayout>(R.id.catSection)
+        section.removeAllViews()
+        val add = label("+ Nova categoria", 15f, red).apply {
+            setPadding(dp(20), 0, dp(20), 0)
+            setOnClickListener {
+                askName("") { name ->
+                    val c = Category(name, mutableListOf())
+                    categories.add(c)
+                    categoryPage = categories.size - 1
+                    saveCategories()
+                    pickSongs(c)
+                }
+            }
+        }
+        section.addView(add, -1, dp(48))
+        if (categories.isEmpty()) return
+
+        val width = resources.displayMetrics.widthPixels - dp(36)
+        val row = android.widget.LinearLayout(this).apply { setPadding(0, 0, dp(36), 0) }
+        categories.forEach { c ->
+            val column = android.widget.LinearLayout(this).apply {
+                orientation = android.widget.LinearLayout.VERTICAL
+                setPadding(dp(20), 0, 0, 0)
+            }
+            column.addView(label("${c.name}  ⋮", 19f, 0xFFFFFFFF.toInt()).apply {
+                typeface = android.graphics.Typeface.DEFAULT_BOLD
+                setOnClickListener { categoryMenu(c) }
+            }, -1, dp(48))
+            val songs = songsOf(c)
+            songs.take(3).forEach { t -> column.addView(songRow(t, c), -1, dp(64)) }
+            if (songs.isEmpty()) column.addView(label("Toque para adicionar músicas", 14f, gray).apply {
+                setOnClickListener { pickSongs(c) }
+            }, -1, dp(64))
+            row.addView(column, width, ViewGroup.LayoutParams.WRAP_CONTENT)
+        }
+        val scroll = android.widget.HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            overScrollMode = View.OVER_SCROLL_NEVER
+            addView(row)
+        }
+        section.addView(scroll, -1, ViewGroup.LayoutParams.WRAP_CONTENT)
+        categoryPage = categoryPage.coerceIn(0, categories.size - 1)
+        startAt(scroll) { categoryPage * width }
+        setupPager(scroll, width, categories.size, { categoryPage }) { categoryPage = it }
+    }
+
+    private fun songRow(t: LocalTrack, c: Category): View {
+        val line = android.widget.LinearLayout(this).apply {
+            gravity = android.view.Gravity.CENTER_VERTICAL
+            setOnClickListener { playTrackAt(tracks.indexOf(t)) }
+        }
+        val image = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            setBackgroundResource(R.drawable.bg_card)
+            clipToOutline = true
+        }
+        showCover(image, t.filePath)
+        line.addView(image, dp(52), dp(52))
+        val texts = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            setPadding(dp(14), 0, 0, 0)
+        }
+        texts.addView(label(t.title, 15f, 0xFFFFFFFF.toInt()))
+        val times = when (t.playCount) { 0 -> ""; 1 -> " • Tocou 1 vez"; else -> " • Tocou ${t.playCount} vezes" }
+        texts.addView(label(t.artist + times, 13f, gray))
+        line.addView(texts, android.widget.LinearLayout.LayoutParams(0, -2, 1f))
+        line.addView(label("⋮", 22f, 0xFFFFFFFF.toInt()).apply {
+            gravity = android.view.Gravity.CENTER
+            contentDescription = "Opções da música"
+            setOnClickListener { songMenu(t, c) }
+        }, dp(48), dp(48))
+        return line
     }
 
     private fun tileFor(t: LocalTrack?, size: Int): View {
@@ -310,6 +491,16 @@ class MainActivity : AppCompatActivity() {
         else (currentIndex + 1) % tracks.size
 
     private fun setupExtras() {
+        // Puxar para baixo atualiza a interface
+        val swipe = findViewById<androidx.swiperefreshlayout.widget.SwipeRefreshLayout>(R.id.swipe)
+        swipe.setColorSchemeColors(red)
+        swipe.setProgressBackgroundColorSchemeColor(0xFF1C1416.toInt())
+        swipe.setOnRefreshListener {
+            page = 0
+            categoryPage = 0
+            refresh()
+            swipe.postDelayed({ swipe.isRefreshing = false }, 500)
+        }
         val player = findViewById<View>(R.id.playerCard)
         val miniPlay = findViewById<ImageView>(R.id.miniPlay)
         findViewById<View>(R.id.miniLike).setOnClickListener { btnLike.performClick() }
