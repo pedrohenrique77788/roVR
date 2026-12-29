@@ -28,6 +28,9 @@ import android.graphics.BitmapFactory
 import androidx.activity.OnBackPressedCallback
 import androidx.core.widget.doAfterTextChanged
 import com.google.android.material.snackbar.Snackbar
+import com.rovr.mods.CenterCropDrawable
+import com.rovr.mods.ModTheme
+import com.rovr.mods.ModsUi
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -103,7 +106,23 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
-    private val red = 0xFFE8736A.toInt() // coral dessaturado
+    // Sem mod de tema, o destaque é sempre o coral original
+    private var modTheme = ModTheme()
+    private val modsUi = ModsUi(this) { applyModTheme(it) }
+    private var originalTints: List<android.content.res.ColorStateList?>? = null
+    private val red get() = modTheme.accent ?: 0xFFE8736A.toInt() // coral dessaturado
+
+    private fun applyModTheme(theme: ModTheme) {
+        modTheme = theme
+        val buttons = listOf(fab, btnPlayPause)
+        val original = originalTints ?: buttons.map { it.backgroundTintList }.also { originalTints = it }
+        buttons.forEachIndexed { i, button ->
+            button.backgroundTintList = theme.accent?.let { android.content.res.ColorStateList.valueOf(it) } ?: original[i]
+        }
+        findViewById<androidx.swiperefreshlayout.widget.SwipeRefreshLayout>(R.id.swipe).setColorSchemeColors(red)
+        refresh()
+    }
+
     private val gray = 0xFFA89A9C.toInt()
     private var mode = "home" // home, library, fav, recent, top
     private var genre = ""
@@ -253,7 +272,7 @@ class MainActivity : AppCompatActivity() {
 
     // Degradê sutil no topo, puxado da capa atual (ou da última ouvida)
     private fun applyCoverTint() {
-        val base = 0xFF121212.toInt()
+        val base = modTheme.background ?: 0xFF121212.toInt()
         val track = tracks.getOrNull(currentIndex) ?: tracks.maxByOrNull { it.lastPlayed }
         var top = base
         track?.let { covers[it.filePath] }?.let { cover ->
@@ -272,9 +291,14 @@ class MainActivity : AppCompatActivity() {
             val average = android.graphics.Color.rgb((r / total).toInt(), (g / total).toInt(), (b / total).toInt())
             top = androidx.core.graphics.ColorUtils.blendARGB(base, average, 0.35f)
         }
+        val image = modTheme.image as? Bitmap
         listOf(R.id.main, R.id.playerCard).forEach { id ->
-            findViewById<View>(id).background = android.graphics.drawable.GradientDrawable(
+            val gradient = android.graphics.drawable.GradientDrawable(
                 android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(top, base, base))
+            findViewById<View>(id).background = if (image == null) gradient else {
+                gradient.alpha = 200 // escurece a imagem do mod para o texto continuar legível
+                android.graphics.drawable.LayerDrawable(arrayOf(CenterCropDrawable(image), gradient))
+            }
         }
     }
 
@@ -653,6 +677,14 @@ class MainActivity : AppCompatActivity() {
         setupVideo()
         loadTracks()
         refresh()
+        findViewById<View>(R.id.btnMods).setOnClickListener { modsUi.show() }
+        // Por último: o app original já está montado antes de qualquer mod
+        modsUi.reload()
+    }
+
+    override fun onStop() {
+        modsUi.onStop()
+        super.onStop()
     }
 
     private fun bindViews() {
