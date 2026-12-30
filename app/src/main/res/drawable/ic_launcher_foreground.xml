@@ -1,10 +1,46 @@
 <?xml version="1.0" encoding="utf-8"?>
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp" android:height="108dp"
-    android:viewportWidth="108" android:viewportHeight="108">
-    <path android:strokeColor="#FFFFFF" android:strokeWidth="2" android:strokeLineCap="round" android:pathData="M45,45L40,37"/>
-    <path android:strokeColor="#FFFFFF" android:strokeWidth="2" android:strokeLineCap="round" android:pathData="M63,45L68,37"/>
-    <path android:fillColor="#FFFFFF" android:pathData="M38,72L38,58A16,16 0 0 1 70,58L70,72Z"/>
-    <path android:fillColor="@color/ic_launcher_background" android:pathData="M45,54a2,2 0 1 0 4,0a2,2 0 1 0 -4,0"/>
-    <path android:fillColor="@color/ic_launcher_background" android:pathData="M59,54a2,2 0 1 0 4,0a2,2 0 1 0 -4,0"/>
+<!-- Logo roVR redesenhado em vetor; coordenadas da imagem original -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <group android:scaleX="0.0815" android:scaleY="0.0815" android:translateX="-11.2" android:translateY="-11.2">
+        <!-- anel -->
+        <path android:strokeWidth="38" android:strokeLineCap="round" android:pathData="M998,578C965,498 885,443 792,443C656,443 551,546 551,668C551,778 628,849 720,849C800,849 868,797 908,740">
+            <aapt:attr name="android:strokeColor">
+                <gradient android:type="linear" android:startX="540" android:startY="800" android:endX="1100" android:endY="500" android:startColor="#6A2CFF" android:endColor="#14E0F8"/>
+            </aapt:attr>
+        </path>
+        <path android:pathData="M1018,732C995,815 920,875 826,885C895,850 960,795 992,732Z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:type="linear" android:startX="540" android:startY="800" android:endX="1100" android:endY="500" android:startColor="#6A2CFF" android:endColor="#14E0F8"/>
+            </aapt:attr>
+        </path>
+        <!-- nota e play -->
+        <path android:fillColor="#FFFFFF" android:pathData="M636,742C630,710 660,685 695,683Q706,682 713,686L713,535Q716,527 727,533C750,548 800,548 815,597C790,585 762,592 737,588L737,720C737,752 712,772 682,774C658,776 640,764 636,742Z"/>
+        <path android:fillColor="#FFFFFF" android:pathData="M794,606Q796,590 812,598L898,648Q912,659 898,670L812,727Q795,734 794,718Z"/>
+        <!-- barras de som -->
+        <path android:strokeColor="#5B35F5" android:strokeWidth="26" android:strokeLineCap="round" android:pathData="M923,613L923,708"/>
+        <path android:strokeColor="#4A55F5" android:strokeWidth="26" android:strokeLineCap="round" android:pathData="M966,584L966,736"/>
+        <path android:strokeColor="#2AA8F5" android:strokeWidth="26" android:strokeLineCap="round" android:pathData="M1009,609L1009,704"/>
+        <path android:strokeColor="#18D8F8" android:strokeWidth="26" android:strokeLineCap="round" android:pathData="M1052,630L1052,676"/>
+        <!-- r o -->
+        <path android:fillColor="#FFFFFF" android:pathData="M482,1077L482,980C482,935 515,913 560,913L596,913L596,932Q592,950 575,950L555,950C530,950 518,962 518,985L518,1077Z"/>
+        <path android:strokeColor="#FFFFFF" android:strokeWidth="36" android:pathData="M679,931C722,931 746,960 746,995C746,1030 722,1059 679,1059C636,1059 612,1030 612,995C612,960 636,931 679,931Z"/>
+        <!-- V R -->
+        <path android:pathData="M765,912L812,912L866,1022L915,925Q922,912 938,912L962,912L887,1064Q880,1077 864,1077Q848,1077 841,1064Z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:type="linear" android:startX="540" android:startY="800" android:endX="1100" android:endY="500" android:startColor="#6A2CFF" android:endColor="#14E0F8"/>
+            </aapt:attr>
+        </path>
+        <path android:pathData="M944,912L1055,912C1095,912 1117,935 1117,967C1117,998 1100,1018 1074,1022L1121,1077L1076,1077L1030,1024L994,1024L994,1077L956,1077L956,990L1055,990Q1078,988 1078,968Q1078,948 1055,948L925,948Z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:type="linear" android:startX="540" android:startY="800" android:endX="1100" android:endY="500" android:startColor="#6A2CFF" android:endColor="#14E0F8"/>
+            </aapt:attr>
+        </path>
+        <!-- download e sem wifi -->
+        <path android:strokeColor="#B9AEF0" android:strokeWidth="4" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M769,1098L769,1122M759,1113L769,1123L779,1113M749,1126L749,1136L790,1136L790,1126"/>
+        <path android:strokeColor="#B9AEF0" android:strokeWidth="4" android:strokeLineCap="round" android:pathData="M814,1108Q834,1094 854,1108M821,1118Q834,1109 847,1118M834,1130L834,1131M815,1100L852,1135"/>
+        <!-- 100% OFFLINE -->
+        <path android:strokeColor="#B9AEF0" android:strokeWidth="4" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M608,1166L614,1162L614,1188M640,1162Q631,1162 631,1175Q631,1188 640,1188Q649,1188 649,1175Q649,1162 640,1162ZM674,1162Q665,1162 665,1175Q665,1188 674,1188Q683,1188 683,1175Q683,1162 674,1162ZM729,1162L711,1188M713,1164L714,1167M727,1183L728,1186M784,1162Q773,1162 773,1175Q773,1188 784,1188Q795,1188 795,1175Q795,1162 784,1162ZM819,1188L819,1162L835,1162M819,1175L832,1175M852,1188L852,1162L868,1162M852,1175L865,1175M886,1162L886,1188L901,1188M922,1162L922,1188M941,1188L941,1162L959,1188L959,1162M994,1162L978,1162L978,1188L994,1188M978,1175L991,1175"/>
+        <path android:strokeColor="#5A48B0" android:strokeWidth="3" android:pathData="M440,1175L578,1175M1022,1175L1155,1175"/>
+    </group>
 </vector>
