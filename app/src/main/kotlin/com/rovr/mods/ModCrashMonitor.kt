@@ -3,7 +3,10 @@ package com.rovr.mods
 import android.app.ActivityManager
 import android.app.ApplicationExitInfo
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Typeface
+import android.media.MediaMetadataRetriever
 import android.os.Build
 import java.io.File
 
@@ -18,7 +21,7 @@ object ModCrashMonitor {
     fun manager(context: Context): ModManager {
         manager?.let { return it }
         val app = context.applicationContext
-        val created = ModManager(File(app.filesDir, "mods"), ::decodeImage)
+        val created = ModManager(File(app.filesDir, "mods"), { decode(app, it) })
         created.recovery.onProcessStart(lastExit(app, created.recovery.bootStartedAt()))
         created.storage.clearStaging()
 
@@ -56,6 +59,38 @@ object ModCrashMonitor {
         } catch (_: Exception) {
             LastExit.UNKNOWN
         }
+    }
+
+    private fun decode(context: Context, file: File): Any = when (file.extension.lowercase()) {
+        "ttf" -> Typeface.Builder(file).build() ?: throw ModException("O Android não conseguiu ler a fonte")
+        "ogg", "mp3", "wav", "m4a" -> checkSound(file)
+        else -> if (file.parentFile?.name == "icons") decodeIcon(context, file) else decodeImage(file)
+    }
+
+    // Efeitos precisam ser curtos para não competir com a música
+    private fun checkSound(file: File): File {
+        val retriever = MediaMetadataRetriever()
+        try {
+            retriever.setDataSource(file.path)
+            val ms = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()
+                ?: throw ModException("Som ilegível: ${file.name}")
+            if (ms > 5000) throw ModException("Som com mais de 5 segundos: ${file.name}")
+        } finally {
+            retriever.release()
+        }
+        return file
+    }
+
+    // Todo ícone sai com 24 dp, qualquer que seja o tamanho do PNG
+    private fun decodeIcon(context: Context, file: File): Bitmap {
+        val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(file.path, options)
+        if (maxOf(options.outWidth, options.outHeight) !in 1..512)
+            throw ModException("Ícone ilegível ou maior que 512 px: ${file.name}")
+        val source = BitmapFactory.decodeFile(file.path) ?: throw ModException("Ícone ilegível: ${file.name}")
+        val metrics = context.resources.displayMetrics
+        val size = (24 * metrics.density).toInt()
+        return Bitmap.createScaledBitmap(source, size, size, true).apply { density = metrics.densityDpi }
     }
 
     private fun decodeImage(file: File): Any {

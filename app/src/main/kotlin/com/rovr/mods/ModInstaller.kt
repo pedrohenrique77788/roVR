@@ -74,6 +74,7 @@ class ModInstaller(private val storage: ModStorage, private val limits: ModLimit
                 val head = ByteArray(12)
                 val read = out.inputStream().use { it.read(head) }
                 ModValidator.checkContent(name, head.copyOf(maxOf(read, 0)))
+                if (name.lowercase().endsWith(".ttf")) FontStore.checkTtf(out)
             }
         }
     }

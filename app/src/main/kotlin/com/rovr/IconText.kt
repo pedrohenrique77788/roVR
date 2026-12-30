@@ -23,7 +23,11 @@ private class CenteredIcon(icon: Drawable) : ImageSpan(icon) {
 
 /** Mostra o ícone colado ao texto, centralizado na linha. */
 fun TextView.setIconText(iconRes: Int, label: String) {
-    val icon = context.getDrawable(iconRes) ?: return
+    setIconText(context.getDrawable(iconRes) ?: return, label)
+}
+
+/** Mesma coisa com um desenho pronto, como o ícone de um mod. */
+fun TextView.setIconText(icon: Drawable, label: String) {
     val size = (24 * resources.displayMetrics.density).toInt()
     icon.setBounds(0, 0, size, size)
     val content = SpannableString("  $label")

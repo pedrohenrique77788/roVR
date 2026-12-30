@@ -29,6 +29,8 @@ import androidx.activity.OnBackPressedCallback
 import androidx.core.widget.doAfterTextChanged
 import com.google.android.material.snackbar.Snackbar
 import com.rovr.mods.CenterCropDrawable
+import com.rovr.mods.FontApplier
+import com.rovr.mods.ModSounds
 import com.rovr.mods.ModTheme
 import com.rovr.mods.ModsUi
 import org.json.JSONArray
@@ -101,7 +103,7 @@ class MainActivity : AppCompatActivity() {
             mediaPlayer?.let { if (it.isPlaying) it.pause() }
             btnPlayPause.text = "▶︎"
             sleepMinutes = 0
-            btnSleep.setIconText(R.drawable.ic_timer_off, "Timer: desligado")
+            sleepLabel()
         }
     }
 
@@ -120,7 +122,61 @@ class MainActivity : AppCompatActivity() {
             button.backgroundTintList = theme.accent?.let { android.content.res.ColorStateList.valueOf(it) } ?: original[i]
         }
         findViewById<androidx.swiperefreshlayout.widget.SwipeRefreshLayout>(R.id.swipe).setColorSchemeColors(red)
+        sounds.load(theme.sounds)
+        seekBar.invalidate()
+        findViewById<androidx.swiperefreshlayout.widget.SwipeRefreshLayout>(R.id.swipe)
+            .setProgressBackgroundColorSchemeColor(theme.panel ?: 0xFF1C1416.toInt())
+        applyModIcons()
         refresh()
+    }
+
+    private val sounds by lazy { ModSounds(applicationContext) }
+
+    // Ícone do mod, se houver; senão o original
+    private fun icon(name: String, fallback: Int): android.graphics.drawable.Drawable =
+        (modTheme.icons[name] as? Bitmap)?.let { android.graphics.drawable.BitmapDrawable(resources, it) }
+            ?: getDrawable(fallback)!!
+
+    private fun applyModIcons() {
+        listOf(
+            Triple(R.id.btnHome, "home", R.drawable.ic_home),
+            Triple(R.id.btnSearch, "search", R.drawable.ic_search_music),
+            Triple(R.id.btnLibrary, "library", R.drawable.ic_library),
+            Triple(R.id.btnFavorites, "favorites", R.drawable.ic_heart),
+            Triple(R.id.btnPrev, "prev", R.drawable.ic_prev),
+            Triple(R.id.btnNext, "next", R.drawable.ic_next)
+        ).forEach { (id, name, res) -> findViewById<MaterialButton>(id).icon = icon(name, res) }
+        btnShuffle.setCompoundDrawablesWithIntrinsicBounds(null, icon("shuffle", R.drawable.ic_shuffle), null, null)
+        btnRepeat.setCompoundDrawablesWithIntrinsicBounds(null, icon("repeat", R.drawable.ic_repeat), null, null)
+        findViewById<TextView>(R.id.btnQueue).setIconText(icon("queue", R.drawable.ic_queue), "Fila")
+        sleepLabel()
+        updatePlayIcons()
+    }
+
+    private fun sleepLabel() {
+        val on = sleepMinutes > 0
+        btnSleep.setIconText(icon("timer", if (on) R.drawable.ic_timer_on else R.drawable.ic_timer_off),
+            if (on) "Pausar em $sleepMinutes min" else "Timer: desligado")
+    }
+
+    private fun updatePlayIcons() {
+        val playing = btnPlayPause.text.toString().startsWith("⏸")
+        val name = if (playing) "pause" else "play"
+        val res = if (playing) R.drawable.ic_pause else R.drawable.ic_play
+        findViewById<ImageView>(R.id.miniPlay).setImageDrawable(icon(name, res))
+        btnPlayPause.icon = icon(name, res)
+    }
+
+    private fun setupModSounds() {
+        val playName = { if (mediaPlayer?.isPlaying == true) "pause" else "play" }
+        sounds.attach(btnPlayPause, playName)
+        sounds.attach(findViewById(R.id.miniPlay), playName)
+        sounds.attach(btnNext) { "next" }
+        sounds.attach(btnPrev) { "prev" }
+        sounds.attach(btnLike) { "like" }
+        sounds.attach(findViewById(R.id.miniLike)) { "like" }
+        listOf(R.id.btnHome, R.id.btnSearch, R.id.btnLibrary, R.id.btnFavorites)
+            .forEach { id -> sounds.attach(findViewById(id)) { "tap" } }
     }
 
     private val gray = 0xFFA89A9C.toInt()
@@ -144,10 +200,13 @@ class MainActivity : AppCompatActivity() {
                 listOf(t.title, t.artist, t.album).any { it.contains(query, ignoreCase = true) }
         })
         adapter.notifyDataSetChanged()
-        val heart = if (tracks.getOrNull(currentIndex)?.favorite == true) R.drawable.ic_heart_red
-            else R.drawable.ic_heart_outline
-        btnLike.setImageResource(heart)
-        findViewById<ImageView>(R.id.miniLike).setImageResource(heart)
+        val favorite = tracks.getOrNull(currentIndex)?.favorite == true
+        val heartTint = modTheme.heart?.takeIf { favorite }?.let { android.content.res.ColorStateList.valueOf(it) }
+        listOf(btnLike, findViewById<ImageView>(R.id.miniLike)).forEach {
+            it.setImageDrawable(if (favorite) icon("heart_filled", R.drawable.ic_heart_red)
+                else icon("heart", R.drawable.ic_heart_outline))
+            it.imageTintList = heartTint
+        }
         tint(btnShuffle, shuffle)
         tint(btnRepeat, repeatMode > 0)
         btnRepeat.text = if (repeatMode == 2) "1" else ""
@@ -158,6 +217,7 @@ class MainActivity : AppCompatActivity() {
             findViewById<View>(R.id.miniBar).visibility = View.GONE
             findViewById<View>(R.id.playerCard).visibility = View.GONE
         }
+        FontApplier.apply(findViewById(R.id.main), modTheme.font as? android.graphics.Typeface)
     }
 
     private fun tint(view: TextView, active: Boolean) {
@@ -484,14 +544,13 @@ class MainActivity : AppCompatActivity() {
         val miniPlay = findViewById<ImageView>(R.id.miniPlay)
         findViewById<View>(R.id.miniLike).setOnClickListener { btnLike.performClick() }
         btnPlayPause.doAfterTextChanged {
-            val icon = if (it.toString().startsWith("⏸")) R.drawable.ic_pause else R.drawable.ic_play
-            miniPlay.setImageResource(icon)
-            (btnPlayPause as MaterialButton).setIconResource(icon)
+            updatePlayIcons()
             pop(miniPlay)
             pop(btnPlayPause)
             syncMediaSoon()
         }
-        seekBar.useRgbStyle { mediaPlayer?.isPlaying == true }
+        seekBar.useRgbStyle({ mediaPlayer?.isPlaying == true }, { modTheme.bar })
+        setupModSounds()
         PlayerService.control = { command, value -> onMediaCommand(command, value) }
         miniPlay.setOnClickListener { btnPlayPause.performClick() }
 
@@ -531,7 +590,8 @@ class MainActivity : AppCompatActivity() {
             refresh()
         }
         findViewById<View>(R.id.btnQueue).setOnClickListener {
-            showQueueSheet(tracks, currentIndex) { playTrackAt(it) }
+            showQueueSheet(tracks, currentIndex, modTheme.panel, red,
+                modTheme.font as? android.graphics.Typeface) { playTrackAt(it) }
         }
         btnLike.setOnClickListener {
             val track = tracks.getOrNull(currentIndex) ?: return@setOnClickListener
@@ -550,15 +610,11 @@ class MainActivity : AppCompatActivity() {
             refresh()
         }
         btnSleep.setOnClickListener {
-            showSleepSheet(sleepMinutes) { minutes ->
+            showSleepSheet(sleepMinutes, modTheme.panel, red, modTheme.font as? android.graphics.Typeface) { minutes ->
                 sleepMinutes = minutes
                 handler.removeCallbacks(sleepRunnable)
-                if (minutes > 0) {
-                    handler.postDelayed(sleepRunnable, minutes * 60_000L)
-                    btnSleep.setIconText(R.drawable.ic_timer_on, "Pausar em $minutes min")
-                } else {
-                    btnSleep.setIconText(R.drawable.ic_timer_off, "Timer: desligado")
-                }
+                if (minutes > 0) handler.postDelayed(sleepRunnable, minutes * 60_000L)
+                sleepLabel()
             }
         }
         findViewById<TextView>(R.id.btnQueue).setIconText(R.drawable.ic_queue, "Fila")
@@ -724,6 +780,7 @@ class MainActivity : AppCompatActivity() {
         )
         recyclerView.layoutManager = LinearLayoutManager(this)
         recyclerView.adapter = adapter
+        com.rovr.mods.FontApplier.watch(recyclerView)
     }
 
     private fun setupControls() {

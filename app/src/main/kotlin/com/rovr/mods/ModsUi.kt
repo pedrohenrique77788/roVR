@@ -38,11 +38,30 @@ class ModsUi(private val activity: AppCompatActivity, private val onTheme: (ModT
         if (uri != null) import(uri)
     }
 
+    private val fontPicker = activity.registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) importFont(uri)
+    }
+
+    private fun importFont(uri: Uri) {
+        work({
+            val name = activity.contentResolver.query(uri,
+                arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)
+                ?.use { if (it.moveToFirst()) it.getString(0) else null } ?: "fonte"
+            activity.contentResolver.openInputStream(uri)?.use { manager.importFont(it, name) }
+                ?: throw ModException("Não foi possível abrir o arquivo")
+        }) {
+            toast("Fonte aplicada")
+            reload()
+            render()
+        }
+    }
+
     /** Carrega os mods em segundo plano; a interface original aparece sem esperar por eles. */
     fun reload() {
         handler.removeCallbacks(confirm)
         val recovery = manager.recovery
-        if (!recovery.safeMode && recovery.enabledIds().isNotEmpty()) recovery.beginBoot(System.currentTimeMillis())
+        val custom = recovery.enabledIds().isNotEmpty() || manager.fonts.file.isFile
+        if (!recovery.safeMode && custom) recovery.beginBoot(System.currentTimeMillis())
         work({ manager.load() }) { theme ->
             apply(theme)
             val notices = recovery.takeNotices()
@@ -127,7 +146,7 @@ class ModsUi(private val activity: AppCompatActivity, private val onTheme: (ModT
         box.addView(text("Mods", 18f, Color.WHITE).apply { typeface = Typeface.DEFAULT_BOLD })
 
         if (manager.recovery.safeMode) {
-            box.addView(text("Modo de segurança: nenhum mod está sendo carregado. Desative ou desinstale o mod com defeito antes de sair.", 13f, RED))
+            box.addView(text("Modo de segurança: nenhum mod ou fonte importada está sendo carregado. Desative ou desinstale o mod com defeito antes de sair.", 13f, RED))
             box.addView(button("Sair do modo de segurança") {
                 manager.recovery.exitSafeMode()
                 reload()
@@ -141,6 +160,19 @@ class ModsUi(private val activity: AppCompatActivity, private val onTheme: (ModT
         val mods = manager.list()
         if (mods.isEmpty()) box.addView(text("Nenhum mod instalado.", 13f, GRAY))
         mods.forEach { box.addView(card(it), row()) }
+
+        box.addView(text("Fonte do texto", 16f, Color.WHITE).apply { typeface = Typeface.DEFAULT_BOLD }, row())
+        val font = manager.fonts.name
+        box.addView(text(if (font == null) "Usando a fonte original ou a de um mod ativo." else "Fonte importada: $font", 13f, GRAY))
+        box.addView(button("+ Importar fonte (TTF)") {
+            fontPicker.launch(arrayOf("font/ttf", "font/sfnt", "application/x-font-ttf", "application/octet-stream"))
+        }, row())
+        if (font != null) box.addView(button("Remover fonte importada") {
+            work({ manager.fonts.remove() }) {
+                reload()
+                render()
+            }
+        }, row())
 
         box.addView(button("Ver diagnóstico") {
             MaterialAlertDialogBuilder(activity).setTitle("Diagnóstico dos mods")

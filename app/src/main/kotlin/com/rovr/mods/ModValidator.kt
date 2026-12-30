@@ -11,7 +11,7 @@ data class ModLimits(
 
 /** Regras do que um ZIP pode conter. Lista de permitidos: o que não está aqui é recusado. */
 object ModValidator {
-    private val FOLDERS = setOf("assets", "textures", "sounds", "themes", "screens", "scripts", "config")
+    private val FOLDERS = setOf("assets", "textures", "sounds", "themes", "screens", "scripts", "config", "icons", "fonts")
     private val EXTENSIONS = setOf("json", "txt", "md", "png", "jpg", "jpeg", "webp", "ogg", "mp3", "wav", "m4a")
     private val ROOT_EXTENSIONS = setOf("txt", "md")
 
@@ -37,7 +37,8 @@ object ModValidator {
 
         val extension = extension(name)
         // Scripts são apenas guardados; nada os executa nesta versão
-        val allowed = extension in EXTENSIONS || (extension == "js" && parts[0] == "scripts")
+        val allowed = extension in EXTENSIONS || (extension == "js" && parts[0] == "scripts") ||
+            (extension == "ttf" && parts[0] == "fonts")
         if (!allowed) refuse("tipo não permitido")
         return name
     }
@@ -62,5 +63,15 @@ object ModValidator {
             else -> true
         }
         if (!image) throw ModException("Imagem inválida: $name")
+
+        val sound = when (extension(name)) {
+            "ogg" -> starts(0x4F, 0x67, 0x67, 0x53)
+            "wav" -> starts(0x52, 0x49, 0x46, 0x46) && starts(0x57, 0x41, 0x56, 0x45, at = 8)
+            "mp3" -> starts(0x49, 0x44, 0x33) ||
+                (head.size > 1 && head[0] == 0xFF.toByte() && head[1].toInt() and 0xE0 == 0xE0)
+            "m4a" -> starts(0x66, 0x74, 0x79, 0x70, at = 4)
+            else -> true
+        }
+        if (!sound) throw ModException("Som inválido: $name")
     }
 }

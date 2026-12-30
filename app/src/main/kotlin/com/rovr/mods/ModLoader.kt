@@ -7,8 +7,18 @@ import java.util.concurrent.FutureTask
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 
-/** Tema já validado. Campos nulos mantêm o visual original. */
-data class ModTheme(val accent: Int? = null, val background: Int? = null, val image: Any? = null)
+/** Tema já validado. Campos nulos ou vazios mantêm o visual original. */
+data class ModTheme(
+    val accent: Int? = null,
+    val background: Int? = null,
+    val image: Any? = null,
+    val panel: Int? = null,
+    val heart: Int? = null,
+    val bar: List<Int> = emptyList(),
+    val icons: Map<String, Any> = emptyMap(),
+    val sounds: Map<String, Any> = emptyMap(),
+    val font: Any? = null
+)
 
 /**
  * Transforma arquivos declarativos dos mods em valores que o app decide como usar.
@@ -18,7 +28,7 @@ class ModLoader(
     private val storage: ModStorage,
     private val recovery: ModRecoveryManager,
     private val logger: ModLogger,
-    private val decodeImage: (File) -> Any,
+    private val decode: (File) -> Any,
     private val timeoutMs: Long = 5000
 ) {
     @Synchronized
@@ -38,7 +48,13 @@ class ModLoader(
                 theme = ModTheme(
                     part.accent ?: theme.accent,
                     part.background ?: theme.background,
-                    part.image ?: theme.image
+                    part.image ?: theme.image,
+                    part.panel ?: theme.panel,
+                    part.heart ?: theme.heart,
+                    part.bar.ifEmpty { theme.bar },
+                    theme.icons + part.icons,
+                    theme.sounds + part.sounds,
+                    part.font ?: theme.font
                 )
                 success = true
             } catch (e: Throwable) {
@@ -70,36 +86,78 @@ class ModLoader(
 
     private fun read(id: String): ModTheme {
         storage.readManifest(id)
+        val icons = named(id, "icons", ICONS, setOf("png"), 256L * 1024)
+        val sounds = named(id, "sounds", SOUNDS, setOf("ogg", "mp3", "wav", "m4a"), 1024L * 1024)
+
+        val fonts = files(id, "fonts").filter { it.extension.lowercase() == "ttf" }
+        if (fonts.size > 1) throw ModException("Use só um arquivo .ttf em fonts/")
+        val font = fonts.firstOrNull()?.let {
+            FontStore.checkTtf(it)
+            decode(it)
+        }
+        val assets = ModTheme(icons = icons, sounds = sounds, font = font)
+
         val file = storage.resolve(id, "themes/theme.json")
-        if (!file.exists()) return ModTheme() // mod sem tema é válido
+        if (!file.exists()) return assets // mod sem theme.json é válido
         if (file.length() > 64 * 1024) throw ModException("theme.json grande demais")
         val json = JSONObject(file.readText())
-
-        val background = color(json, "backgroundColor")
-        // Os textos do app são brancos: fundo claro deixaria a tela ilegível
-        if (background != null && brightness(background) > 110)
-            throw ModException("backgroundColor claro demais para o texto do app")
 
         val path = json.optString("backgroundImage")
         val image = if (path.isEmpty()) null else {
             val source = storage.resolve(id, path)
             if (!source.isFile) throw ModException("Imagem não encontrada: ${path.take(80)}")
-            decodeImage(source)
+            decode(source)
         }
-        val accent = color(json, "accentColor")
-        // Os ícones sobre o destaque também são brancos
-        if (accent != null && brightness(accent) > 230)
-            throw ModException("accentColor claro demais para os ícones do app")
-        return ModTheme(accent, background, image)
+        return assets.copy(
+            // Textos e ícones do app são brancos: cores claras demais os esconderiam
+            accent = color(json, "accentColor", 230),
+            background = color(json, "backgroundColor", 110),
+            panel = color(json, "panelColor", 110),
+            heart = color(json, "heartColor", 255),
+            bar = barColors(json),
+            image = image
+        )
     }
 
-    private fun color(json: JSONObject, key: String): Int? {
+    private fun files(id: String, folder: String): List<File> =
+        storage.resolve(id, folder).listFiles().orEmpty().filter { it.isFile }.sortedBy { it.name }
+
+    /** Arquivos cujo nome diz onde entram; nome desconhecido é erro, para pegar digitação errada. */
+    private fun named(id: String, folder: String, names: Set<String>, types: Set<String>, max: Long): Map<String, Any> {
+        val result = HashMap<String, Any>()
+        for (file in files(id, folder)) {
+            val name = file.nameWithoutExtension
+            if (name !in names || file.extension.lowercase() !in types)
+                throw ModException("Arquivo não reconhecido: $folder/${file.name}")
+            if (file.length() > max) throw ModException("Arquivo grande demais: $folder/${file.name}")
+            result[name] = decode(file)
+        }
+        return result
+    }
+
+    private fun barColors(json: JSONObject): List<Int> {
+        if (!json.has("seekBarColors")) return emptyList()
+        val array = json.getJSONArray("seekBarColors")
+        if (array.length() !in 1..7) throw ModException("seekBarColors deve ter de 1 a 7 cores")
+        return List(array.length()) { parse(array.getString(it), "seekBarColors") }
+    }
+
+    private fun color(json: JSONObject, key: String, maxBrightness: Int): Int? {
         if (!json.has(key)) return null
-        val text = json.getString(key)
+        val color = parse(json.getString(key), key)
+        val brightness = (299 * (color shr 16 and 255) + 587 * (color shr 8 and 255) + 114 * (color and 255)) / 1000
+        if (brightness > maxBrightness) throw ModException("$key claro demais para o app")
+        return color
+    }
+
+    private fun parse(text: String, key: String): Int {
         if (!Regex("#[0-9A-Fa-f]{6}").matches(text)) throw ModException("$key deve ter o formato #RRGGBB")
         return (0xFF000000L or text.substring(1).toLong(16)).toInt()
     }
 
-    private fun brightness(color: Int) =
-        (299 * (color shr 16 and 255) + 587 * (color shr 8 and 255) + 114 * (color and 255)) / 1000
+    companion object {
+        val ICONS = setOf("home", "search", "library", "favorites", "play", "pause", "next", "prev",
+            "heart", "heart_filled", "shuffle", "repeat", "queue", "timer")
+        val SOUNDS = setOf("tap", "play", "pause", "next", "prev", "like")
+    }
 }

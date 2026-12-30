@@ -22,6 +22,27 @@ class ModManager(
     val recovery = ModRecoveryManager(File(root, "state.json"), logger)
     private val installer = ModInstaller(storage, limits)
     private val loader = ModLoader(storage, recovery, logger, decodeImage, timeoutMs)
+    val fonts = FontStore(File(root, "userfont"))
+    private val decode = decodeImage
+
+    fun importFont(input: InputStream, displayName: String) = try {
+        fonts.import(input, displayName) { decode(it) }
+        logger.log("Fonte importada: ${displayName.take(60)}")
+    } catch (e: ModException) {
+        logger.log("Fonte recusada: ${e.message}")
+        throw e
+    }
+
+    private fun userFont(): Any? {
+        if (recovery.safeMode || !fonts.file.isFile) return null
+        return try {
+            decode(fonts.file)
+        } catch (e: Throwable) {
+            logger.log("Fonte removida por erro: $e")
+            fonts.remove()
+            null
+        }
+    }
 
     fun list(): List<InstalledMod> = storage.listIds().map { id ->
         val manifest = try {
@@ -51,5 +72,9 @@ class ModManager(
         logger.log("Mod removido: $id")
     }
 
-    fun load(): ModTheme = loader.load()
+    fun load(): ModTheme {
+        val theme = loader.load()
+        // A fonte escolhida pelo usuário vale mais que a de um mod
+        return theme.copy(font = userFont() ?: theme.font)
+    }
 }

@@ -2,7 +2,10 @@ package com.rovr
 
 import android.app.Activity
 import android.graphics.Color
+import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import androidx.core.graphics.ColorUtils
+import com.rovr.mods.FontApplier
 import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
@@ -14,17 +17,23 @@ import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
 
-private const val ACCENT = "#E8736A"
 private const val MUTED = "#A89A9C"
 
-fun Activity.showQueueSheet(tracks: List<LocalTrack>, current: Int, onPick: (Int) -> Unit) {
+fun Activity.showQueueSheet(
+    tracks: List<LocalTrack>, current: Int, panel: Int?, accent: Int, font: Typeface?, onPick: (Int) -> Unit
+) {
     val sheet = BottomSheetDialog(this)
     val density = resources.displayMetrics.density
     fun dp(v: Int) = (v * density).toInt()
-    fun rounded(color: String, radius: Int) = GradientDrawable().apply {
-        setColor(Color.parseColor(color))
+    fun filled(color: Int, radius: Int) = GradientDrawable().apply {
+        setColor(color)
         cornerRadius = dp(radius).toFloat()
     }
+    fun rounded(color: String, radius: Int) = filled(Color.parseColor(color), radius)
+    // Sem mod, ficam as cores originais; com mod, as linhas derivam do painel
+    val base = panel ?: Color.parseColor("#160B0C")
+    val rowColor = panel?.let { ColorUtils.blendARGB(it, Color.WHITE, 0.07f) } ?: Color.parseColor("#221516")
+    val playingColor = panel?.let { ColorUtils.blendARGB(it, accent, 0.2f) } ?: Color.parseColor("#3A1B1D")
     fun label(size: Float, color: String, lines: Int = 1) = TextView(this).apply {
         textSize = size
         setTextColor(Color.parseColor(color))
@@ -35,7 +44,7 @@ fun Activity.showQueueSheet(tracks: List<LocalTrack>, current: Int, onPick: (Int
     val root = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         background = GradientDrawable().apply {
-            setColor(Color.parseColor("#160B0C"))
+            setColor(base)
             val r = dp(28).toFloat()
             cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f)
         }
@@ -88,11 +97,11 @@ fun Activity.showQueueSheet(tracks: List<LocalTrack>, current: Int, onPick: (Int
         override fun onBindViewHolder(row: Row, position: Int) {
             val track = tracks[position]
             val playing = position == current
-            row.box.background = rounded(if (playing) "#3A1B1D" else "#221516", 16)
+            row.box.background = filled(if (playing) playingColor else rowColor, 16)
             row.number.text = if (playing) "▶" else "${position + 1}"
-            row.number.setTextColor(Color.parseColor(if (playing) ACCENT else MUTED))
+            row.number.setTextColor(if (playing) accent else Color.parseColor(MUTED))
             row.title.text = track.title
-            row.title.setTextColor(Color.parseColor(if (playing) ACCENT else "#FFFFFF"))
+            row.title.setTextColor(if (playing) accent else Color.WHITE)
             val seconds = track.durationMs / 1000
             val time = "%d:%02d".format(seconds / 60, seconds % 60)
             val artist = track.artist.takeIf { it.isNotBlank() && it != "<unknown>" }
@@ -104,6 +113,8 @@ fun Activity.showQueueSheet(tracks: List<LocalTrack>, current: Int, onPick: (Int
         }
     }
     root.addView(list, LinearLayout.LayoutParams(-1, 0, 1f))
+    FontApplier.apply(root, font)
+    FontApplier.watch(list)
 
     sheet.setContentView(root, ViewGroup.LayoutParams(-1, (resources.displayMetrics.heightPixels * 0.75f).toInt()))
     (root.parent as View).setBackgroundColor(Color.TRANSPARENT)

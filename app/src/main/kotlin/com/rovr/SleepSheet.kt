@@ -2,7 +2,10 @@ package com.rovr
 
 import android.app.Activity
 import android.graphics.Color
+import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import androidx.core.graphics.ColorUtils
+import com.rovr.mods.FontApplier
 import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
@@ -10,16 +13,22 @@ import android.widget.TextView
 import com.google.android.material.bottomsheet.BottomSheetDialog
 
 /** Painel do timer: nada muda até o usuário tocar numa opção. 0 = desligar. */
-fun Activity.showSleepSheet(selected: Int, onPick: (Int) -> Unit) {
+fun Activity.showSleepSheet(
+    selected: Int, panel: Int?, accent: Int, font: Typeface?, onPick: (Int) -> Unit
+) {
     val sheet = BottomSheetDialog(this)
     val density = resources.displayMetrics.density
     fun dp(v: Int) = (v * density).toInt()
+    val base = panel ?: Color.parseColor("#160B0C")
+    // Sem mod, ficam as cores originais; com mod, os botões são o painel um pouco mais claro
+    val button = panel?.let { ColorUtils.blendARGB(it, Color.WHITE, 0.1f) } ?: Color.parseColor("#2A1A1C")
+    val highlight = if (accent == 0xFFE8736A.toInt()) Color.parseColor("#C62828") else accent
 
     val root = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         setPadding(dp(20), dp(20), dp(20), dp(24))
         background = GradientDrawable().apply {
-            setColor(Color.parseColor("#160B0C"))
+            setColor(base)
             val r = dp(28).toFloat()
             cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f)
         }
@@ -38,7 +47,7 @@ fun Activity.showSleepSheet(selected: Int, onPick: (Int) -> Unit) {
         gravity = Gravity.CENTER
         setTextColor(Color.WHITE)
         background = GradientDrawable().apply {
-            setColor(Color.parseColor(if (active) "#C62828" else "#2A1A1C"))
+            setColor(if (active) highlight else button)
             cornerRadius = dp(16).toFloat()
         }
         setOnClickListener {
@@ -58,6 +67,7 @@ fun Activity.showSleepSheet(selected: Int, onPick: (Int) -> Unit) {
         setMargins(dp(4), dp(12), dp(4), 0)
     })
 
+    FontApplier.apply(root, font)
     sheet.setContentView(root)
     (root.parent as View).setBackgroundColor(Color.TRANSPARENT)
     sheet.show()

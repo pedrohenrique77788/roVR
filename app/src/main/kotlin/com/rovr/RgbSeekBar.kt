@@ -14,7 +14,11 @@ import android.os.SystemClock
 import android.widget.SeekBar
 
 /** Barra com volume (3D) e cores RGB que correm enquanto a música toca. */
-private class RgbBar(private val density: Float, private val playing: () -> Boolean) : Drawable() {
+private class RgbBar(
+    private val density: Float,
+    private val playing: () -> Boolean,
+    private val custom: () -> List<Int>
+) : Drawable() {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val rect = RectF()
     private var phase = 0f
@@ -40,8 +44,17 @@ private class RgbBar(private val density: Float, private val playing: () -> Bool
         val end = left + (right - left) * level / 10000f
         if (end > left) {
             rect.right = end
-            val colors = IntArray(7) { Color.HSVToColor(floatArrayOf((phase + it * 60f) % 360f, 0.85f, 1f)) }
-            paint.shader = LinearGradient(left, 0f, right, 0f, colors, null, Shader.TileMode.CLAMP)
+            val mod = custom()
+            paint.shader = if (mod.isEmpty()) {
+                val rainbow = IntArray(7) { Color.HSVToColor(floatArrayOf((phase + it * 60f) % 360f, 0.85f, 1f)) }
+                LinearGradient(left, 0f, right, 0f, rainbow, null, Shader.TileMode.CLAMP)
+            } else {
+                // Cores do mod correm como o RGB; repetir a primeira no fim evita emenda
+                val loop = (mod + mod.first()).toIntArray()
+                val width = right - left
+                val start = left + width * phase / 360f
+                LinearGradient(start, 0f, start + width, 0f, loop, null, Shader.TileMode.REPEAT)
+            }
             canvas.drawRoundRect(rect, half, half, paint)
             // Brilho em cima e sombra embaixo dão o efeito de tubo
             paint.shader = LinearGradient(0f, rect.top, 0f, rect.bottom,
@@ -70,13 +83,13 @@ private class RgbBar(private val density: Float, private val playing: () -> Bool
     override fun getOpacity() = PixelFormat.TRANSLUCENT
 }
 
-fun SeekBar.useRgbStyle(playing: () -> Boolean) {
+fun SeekBar.useRgbStyle(playing: () -> Boolean, modColors: () -> List<Int> = { emptyList() }) {
     val density = resources.displayMetrics.density
     progressTintList = null
     thumbTintList = null
     progressBackgroundTintList = null
     splitTrack = false
-    progressDrawable = RgbBar(density, playing)
+    progressDrawable = RgbBar(density, playing, modColors)
     // Bolinha esférica com o ponto de luz no alto à esquerda
     thumb = GradientDrawable().apply {
         shape = GradientDrawable.OVAL
