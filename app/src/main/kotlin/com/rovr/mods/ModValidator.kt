@@ -29,7 +29,8 @@ object ModValidator {
         if (parts.size > limits.maxDepth) refuse("pastas demais")
 
         if (parts.size == 1 && !directory) {
-            if (name != ModManifest.FILE && extension(name) !in ROOT_EXTENSIONS) refuse("não permitido na raiz")
+            if (name != ModManifest.FILE && name != ModLayoutSpec.FILE && extension(name) !in ROOT_EXTENSIONS)
+                refuse("não permitido na raiz")
             return name
         }
         if (parts[0] !in FOLDERS) refuse("pasta não permitida")

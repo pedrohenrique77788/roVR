@@ -253,4 +253,39 @@ class ModsTest {
         assertFalse(manager.recovery.safeMode)
         assertTrue(manager.list().isEmpty())
     }
+
+    @Test
+    fun carregaLayoutDeclarativoEMesclaPorPrioridade() {
+        manager.install(zip(
+            "manifest.json" to manifest("com.teste.base"),
+            "layout.json" to """{"animDurationMs":300,"cornerRadiusDp":16,"listDensity":"compact","progressStyle":"segmented","swipeToQueue":true}"""
+        ))
+        manager.install(zip(
+            "manifest.json" to manifest("com.teste.topo"),
+            "layout.json" to """{"progressStyle":"minimal","swipeToQueue":false}"""
+        ))
+        manager.setEnabled("com.teste.base", true)
+        manager.setEnabled("com.teste.topo", true)
+
+        val layout = manager.load().layout
+        assertEquals(300L, layout.animDurationMs)
+        assertEquals(16f, layout.cornerRadiusDp)
+        assertEquals("compact", layout.listDensity)
+        assertEquals("minimal", layout.progressStyle)
+        assertEquals(false, layout.swipeToQueue)
+    }
+
+    @Test
+    fun recusaLayoutInvalidoEDesativaMod() {
+        manager.install(zip(
+            "manifest.json" to manifest("com.teste.layout.ruim"),
+            "layout.json" to """{"animDurationMs":99999}"""
+        ))
+        manager.setEnabled("com.teste.layout.ruim", true)
+
+        val loaded = manager.load()
+        assertEquals(ModLayoutSpec(), loaded.layout)
+        assertFalse(manager.recovery.isEnabled("com.teste.layout.ruim"))
+        assertNotNull(manager.recovery.disabledReason("com.teste.layout.ruim"))
+    }
 }

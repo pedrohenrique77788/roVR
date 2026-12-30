@@ -17,7 +17,8 @@ data class ModTheme(
     val bar: List<Int> = emptyList(),
     val icons: Map<String, Any> = emptyMap(),
     val sounds: Map<String, Any> = emptyMap(),
-    val font: Any? = null
+    val font: Any? = null,
+    val layout: ModLayoutSpec = ModLayoutSpec()
 )
 
 /**
@@ -54,7 +55,8 @@ class ModLoader(
                     part.bar.ifEmpty { theme.bar },
                     theme.icons + part.icons,
                     theme.sounds + part.sounds,
-                    part.font ?: theme.font
+                    part.font ?: theme.font,
+                    part.layout.mergeOver(theme.layout)
                 )
                 success = true
             } catch (e: Throwable) {
@@ -95,7 +97,7 @@ class ModLoader(
             FontStore.checkTtf(it)
             decode(it)
         }
-        val assets = ModTheme(icons = icons, sounds = sounds, font = font)
+        val assets = ModTheme(icons = icons, sounds = sounds, font = font, layout = readLayout(id))
 
         val file = storage.resolve(id, "themes/theme.json")
         if (!file.exists()) return assets // mod sem theme.json é válido
@@ -117,6 +119,14 @@ class ModLoader(
             bar = barColors(json),
             image = image
         )
+    }
+
+    private fun readLayout(id: String): ModLayoutSpec {
+        val file = storage.resolve(id, ModLayoutSpec.FILE)
+        if (!file.exists()) return ModLayoutSpec()
+        if (!file.isFile) throw ModException("layout.json inválido")
+        if (file.length() > 64 * 1024) throw ModException("layout.json grande demais")
+        return ModLayoutSpec.parse(file.readText())
     }
 
     private fun files(id: String, folder: String): List<File> =
